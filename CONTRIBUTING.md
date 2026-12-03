@@ -18,6 +18,7 @@ You can contribute to this project in several ways.
     See the [README.rst, under Versions](https://github.com/Pylons/pyramid-cookiecutter-starter/#versions).
 *   For development, create a new branch.
     If changes on your new branch are accepted, they will be merged into the main branch and deployed.
+*   Maintainers: [RELEASING.rst](https://github.com/Pylons/pyramid-cookiecutter-starter/blob/main/RELEASING.rst) describes how release branches and `latest` are created and kept up to date, including the branch-specific README badge and the version of Pyramid each branch is tested against.
 
 ## Prerequisites
 
