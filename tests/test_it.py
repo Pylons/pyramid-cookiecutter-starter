@@ -1,11 +1,43 @@
+import glob
 import os
 import pytest
 import sys
 import subprocess
 import textwrap
 
+from pytest_venv import VirtualEnvironment
+
 WIN = sys.platform == 'win32'
 WORKING = os.path.abspath(os.path.join(os.path.curdir))
+
+
+@pytest.fixture(scope='session')
+def pyramid_override(tmp_path_factory):
+    """
+    Return what to install in place of the latest pyramid release, or None.
+
+    The OVERRIDE_PYRAMID environment variable selects a specific version of
+    pyramid: a local checkout on disk, which is installed in editable mode, or
+    a pip requirement, such as a git URL. A requirement is built into a wheel
+    once per test session, so a git URL is cloned once instead of once per
+    test.
+
+    """
+    override = os.environ.get('OVERRIDE_PYRAMID')
+    if not override or os.path.isdir(override):
+        return override or None
+
+    # build in a fresh virtualenv, which has pip unlike some tox environments
+    build_venv = VirtualEnvironment(str(tmp_path_factory.mktemp('build')))
+    build_venv.create()
+    wheel_dir = str(tmp_path_factory.mktemp('wheels'))
+    subprocess.check_call([
+        build_venv.python, '-m', 'pip', 'wheel', '--no-deps',
+        '--wheel-dir', wheel_dir, override,
+    ])
+    wheels = glob.glob(os.path.join(wheel_dir, '*.whl'))
+    assert len(wheels) == 1, wheels
+    return wheels[0]
 
 base_files = [
     '.gitignore',
@@ -105,7 +137,7 @@ def build_files_list(root_dir):
 
 
 @pytest.mark.parametrize('template', ['jinja2', 'mako', 'chameleon'])
-def test_base(cookies, venv, capfd, template):
+def test_base(cookies, venv, capfd, template, pyramid_override):
     result = cookies.bake(extra_context={
         'project_name': 'Test Project',
         'template_language': template,
@@ -146,16 +178,17 @@ def test_base(cookies, venv, capfd, template):
     venv.install('setuptools < 82')
 
     # this is a hook for executing scaffold tests against a specific
-    # version of pyramid (or a local checkout on disk)
-    if 'OVERRIDE_PYRAMID' in os.environ:  # pragma: no cover
-        venv.install(os.environ['OVERRIDE_PYRAMID'], editable=True)
+    # version of pyramid (see the pyramid_override fixture)
+    if pyramid_override:  # pragma: no cover
+        venv.install(
+            pyramid_override, editable=os.path.isdir(pyramid_override))
 
     venv.install(cwd + '[testing]', editable=True)
     subprocess.check_call([venv.python, '-m', 'pytest', '-q'], cwd=cwd)
 
 
 @pytest.mark.parametrize('template', ['jinja2', 'mako', 'chameleon'])
-def test_zodb(cookies, venv, capfd, template):
+def test_zodb(cookies, venv, capfd, template, pyramid_override):
     result = cookies.bake(extra_context={
         'project_name': 'Test Project',
         'template_language': template,
@@ -195,16 +228,17 @@ def test_zodb(cookies, venv, capfd, template):
     venv.install('setuptools < 82')
 
     # this is a hook for executing scaffold tests against a specific
-    # version of pyramid (or a local checkout on disk)
-    if 'OVERRIDE_PYRAMID' in os.environ:  # pragma: no cover
-        venv.install(os.environ['OVERRIDE_PYRAMID'], editable=True)
+    # version of pyramid (see the pyramid_override fixture)
+    if pyramid_override:  # pragma: no cover
+        venv.install(
+            pyramid_override, editable=os.path.isdir(pyramid_override))
 
     venv.install(cwd + '[testing]', editable=True)
     subprocess.check_call([venv.python, '-m', 'pytest', '-q'], cwd=cwd)
 
 
 @pytest.mark.parametrize('template', ['jinja2', 'mako', 'chameleon'])
-def test_sqlalchemy(cookies, venv, capfd, template):
+def test_sqlalchemy(cookies, venv, capfd, template, pyramid_override):
     result = cookies.bake(extra_context={
         'project_name': 'Test Project',
         'template_language': template,
@@ -245,9 +279,10 @@ def test_sqlalchemy(cookies, venv, capfd, template):
     venv.install('setuptools < 82')
 
     # this is a hook for executing scaffold tests against a specific
-    # version of pyramid (or a local checkout on disk)
-    if 'OVERRIDE_PYRAMID' in os.environ:  # pragma: no cover
-        venv.install(os.environ['OVERRIDE_PYRAMID'], editable=True)
+    # version of pyramid (see the pyramid_override fixture)
+    if pyramid_override:  # pragma: no cover
+        venv.install(
+            pyramid_override, editable=os.path.isdir(pyramid_override))
 
     venv.install(cwd + '[testing]', editable=True)
     create_migration_script = textwrap.dedent(
