@@ -28,7 +28,7 @@ env:
     # and Pyramid's X.Y-branch on a new X.Y-branch. Once Pyramid X.Y is
     # released, a release branch can opt in to testing it from PyPI instead,
     # for example "pyramid==X.Y.*", or "" for the latest release.
-    OVERRIDE_PYRAMID: "git+https://github.com/Pylons/pyramid@main"
+    OVERRIDE_PYRAMID: "git+https://github.com/Pylons/pyramid@2.2-branch"
 
 jobs:
     test:
