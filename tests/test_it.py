@@ -1,5 +1,6 @@
 import glob
 import os
+import platform
 import pytest
 import sys
 import subprocess
@@ -8,6 +9,7 @@ import textwrap
 from pytest_venv import VirtualEnvironment
 
 WIN = sys.platform == 'win32'
+PYPY = platform.python_implementation() == 'PyPy'
 WORKING = os.path.abspath(os.path.join(os.path.curdir))
 
 
@@ -187,6 +189,17 @@ def test_base(cookies, venv, capfd, template, pyramid_override):
     subprocess.check_call([venv.python, '-m', 'pytest', '-q'], cwd=cwd)
 
 
+# Confirmed with persistent 6.9 on PyPy 3.12 (windows-2025): PyPI has no
+# pp312 wheel, so it builds from the sdist, and the built package fails with
+# "cannot import name '_ring' from partially initialized module 'persistent'".
+# Recheck when a newer persistent ships PyPy 3.12 Windows wheels.
+@pytest.mark.skipif(
+    WIN and PYPY,
+    reason=(
+        'persistent 6.9 has no PyPy 3.12 wheel for Windows, and building it '
+        'from source gives a package that cannot import persistent._ring'
+    ),
+)
 @pytest.mark.parametrize('template', ['jinja2', 'mako', 'chameleon'])
 def test_zodb(cookies, venv, capfd, template, pyramid_override):
     result = cookies.bake(extra_context={
