@@ -9,6 +9,9 @@ on:
             - "[0-9].[0-9]+-branch"
     # Build pull requests
     pull_request:
+    # Allow manual runs on any branch, e.g. to re-test against a Pyramid
+    # branch (see OVERRIDE_PYRAMID) after it changes
+    workflow_dispatch:
 
 # Drop all GITHUB_TOKEN permissions so ci-tests cannot modify the repo.
 # Checkout still works because the repo is public.
