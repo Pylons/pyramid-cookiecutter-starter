@@ -1,5 +1,5 @@
-unreleased
-----------
+2.2 (unreleased)
+----------------
 
 - Drop Python 3.10 support, to match Pyramid 2.2.
 
