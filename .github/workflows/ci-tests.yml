@@ -7,52 +7,86 @@ on:
             - main
             - latest
             - "[0-9].[0-9]+-branch"
-        tags:
     # Build pull requests
     pull_request:
+    # Allow manual runs on any branch, e.g. to re-test against a Pyramid
+    # branch (see OVERRIDE_PYRAMID) after it changes
+    workflow_dispatch:
+
+# Drop all GITHUB_TOKEN permissions so ci-tests cannot modify the repo.
+# Checkout still works because the repo is public.
+permissions: {}
+
+concurrency:
+    group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+    cancel-in-progress: true
+
+env:
+    # The Pyramid the tests install, as a pip requirement (see tests/test_it.py).
+    # Each branch pins its own, so changes in Pyramid that break generated
+    # projects are found before Pyramid releases them: Pyramid's main on main,
+    # and Pyramid's X.Y-branch on a new X.Y-branch. Once Pyramid X.Y is
+    # released, a release branch can opt in to testing it from PyPI instead,
+    # for example "pyramid==X.Y.*", or "" for the latest release.
+    OVERRIDE_PYRAMID: "git+https://github.com/Pylons/pyramid@2.0-branch"
 
 jobs:
     test:
         strategy:
+            # See https://github.com/actions/runner-images
             matrix:
                 py:
-                    - "3.7"
                     - "3.8"
                     - "3.9"
                     - "3.10"
                     - "3.11"
                     - "pypy-3.8"
                 os:
-                    - "ubuntu-latest"
-                    - "windows-latest"
-                    - "macos-latest"
-                architecture:
-                    - x64
-                    - x86
-
+                    - "ubuntu-24.04" # x64
+                    - "windows-2022" # x64
+                    - "macos-15" # arm64
+                    - "macos-15-intel" # x64
                 exclude:
-                    # Linux and macOS don't have x86 python
-                    - os: "ubuntu-latest"
-                      architecture: x86
-                    - os: "macos-latest"
-                      architecture: x86
-                    # macOS on Python 3.8 fails.
-                    # https://github.com/Pylons/pyramid-cookiecutter-starter/pull/94
-                    - os: "macos-latest"
-                      py: "3.8"
                     # PyPy3 on Windows doesn't seem to work
-                    - os: "windows-latest"
+                    - os: "windows-2022"
+                      py: "pypy-3.8"
+                    # PyPy 3.8 on arm64 macOS reports a macosx-10.9-arm64
+                    # platform, so wheels it builds from sdists (e.g. pyyaml)
+                    # are rejected as incompatible. Still tested on x64 macOS.
+                    - os: "macos-15"
                       py: "pypy-3.8"
 
-        name: "Python: ${{ matrix.py }}-${{ matrix.architecture }} on ${{ matrix.os }}"
+        name: "Python: ${{ matrix.py }} on ${{ matrix.os }}"
         runs-on: ${{ matrix.os }}
         steps:
-            - uses: actions/checkout@v3
-            - name: Setup python
-              uses: actions/setup-python@v4
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
+                  persist-credentials: false
+            - name: Setup uv
+              uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+              with:
+                  version: latest-known
+                  require-checksums: true
                   python-version: ${{ matrix.py }}
-                  architecture: ${{ matrix.architecture }}
+            - name: Running tox for current python version
+              run: uvx --with tox-uv tox -e py
+
+    # uv does not provide CPython 3.6 or 3.7 and the hosted runner images no
+    # longer ship them, so test those versions in the official docker images.
+    test-legacy:
+        strategy:
+            matrix:
+                py:
+                    - "3.6"
+                    - "3.7"
+
+        name: "Python: ${{ matrix.py }} on python:${{ matrix.py }} container"
+        runs-on: ubuntu-24.04
+        container: python:${{ matrix.py }}
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
             - run: pip install tox
-            - name: Running tox
-              run: tox -e py -- ${{ matrix.pytest-args }}
+            - name: Running tox for current python version
+              run: tox -e py
