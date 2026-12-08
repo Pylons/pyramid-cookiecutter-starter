@@ -2,9 +2,9 @@
 pyramid-cookiecutter-starter
 ============================
 
-.. image:: https://github.com/Pylons/pyramid-cookiecutter-starter/actions/workflows/ci-tests.yml/badge.svg?branch=main
+.. image:: https://github.com/Pylons/pyramid-cookiecutter-starter/actions/workflows/ci-tests.yml/badge.svg?branch=2.1-branch
         :target: https://github.com/Pylons/pyramid-cookiecutter-starter/actions/workflows/ci-tests.yml
-        :alt: main CI Status
+        :alt: 2.1-branch CI Status
 
 A Cookiecutter (project template) for creating a Pyramid starter project.
 
