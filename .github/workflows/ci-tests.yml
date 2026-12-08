@@ -7,13 +7,33 @@ on:
             - main
             - latest
             - "[0-9].[0-9]+-branch"
-        tags:
     # Build pull requests
     pull_request:
+    # Allow manual runs on any branch, e.g. to re-test against a Pyramid
+    # branch (see OVERRIDE_PYRAMID) after it changes
+    workflow_dispatch:
+
+# Drop all GITHUB_TOKEN permissions so ci-tests cannot modify the repo.
+# Checkout still works because the repo is public.
+permissions: {}
+
+concurrency:
+    group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+    cancel-in-progress: true
+
+env:
+    # The Pyramid the tests install, as a pip requirement (see tests/test_it.py).
+    # Each branch pins its own, so changes in Pyramid that break generated
+    # projects are found before Pyramid releases them: Pyramid's main on main,
+    # and Pyramid's X.Y-branch on a new X.Y-branch. Once Pyramid X.Y is
+    # released, a release branch can opt in to testing it from PyPI instead,
+    # for example "pyramid==X.Y.*", or "" for the latest release.
+    OVERRIDE_PYRAMID: "git+https://github.com/Pylons/pyramid@2.1-branch"
 
 jobs:
     test:
         strategy:
+            # See https://github.com/actions/runner-images
             matrix:
                 py:
                     - "3.10"
@@ -21,42 +41,24 @@ jobs:
                     - "3.12"
                     - "3.13"
                     - "3.14"
-                    - "pypy-3.10"
+                    - "pypy-3.11"
                 os:
-                    - "ubuntu-24.04"
-                    - "windows-2022"
-                    - "macos-15"
-                    - "macos-15-intel"
-                architecture:
-                    - x64
-                    - arm64
-                exclude:
-                    # Ubuntu does not have arm64 releases
-                    - os: "ubuntu-24.04"
-                      architecture: arm64
-                    # macOS does not have Python 3.10 releases
-                    - os: "macos-15"
-                      py: "3.10"
-                    - os: "macos-15-intel"
-                      py: "3.10"
-                    # macOS does not have PyPy releases
-                    - os: "macos-15"
-                      py: "pypy-3.10"
-                    - os: "macos-15-intel"
-                      py: "pypy-3.10"
-                    # Windows does not have arm64 releases
-                    - os: "windows-2022"
-                      architecture: arm64
+                    - "ubuntu-24.04" # x64
+                    - "windows-2022" # x64
+                    - "macos-15" # arm64
+                    - "macos-15-intel" # x64
 
-        name: "Python: ${{ matrix.py }}-${{ matrix.architecture }} on ${{ matrix.os }}"
+        name: "Python: ${{ matrix.py }} on ${{ matrix.os }}"
         runs-on: ${{ matrix.os }}
         steps:
-            - uses: actions/checkout@v6
-            - name: Setup python
-              uses: actions/setup-python@v6
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
+                  persist-credentials: false
+            - name: Setup uv
+              uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+              with:
+                  version: latest-known
+                  require-checksums: true
                   python-version: ${{ matrix.py }}
-                  architecture: ${{ matrix.architecture }}
-            - run: pip install tox
-            - name: Running tox
-              run: tox -e py -- ${{ matrix.pytest-args }}
+            - name: Running tox for current python version
+              run: uvx --with tox-uv tox -e py
