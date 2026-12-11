@@ -33,6 +33,7 @@ env:
 jobs:
     test:
         strategy:
+            fail-fast: false
             # See https://github.com/actions/runner-images
             matrix:
                 py:
@@ -43,10 +44,16 @@ jobs:
                     - "3.14"
                     - "pypy-3.11"
                 os:
-                    - "ubuntu-24.04" # x64
-                    - "windows-2022" # x64
-                    - "macos-15" # arm64
-                    - "macos-15-intel" # x64
+                    - "ubuntu-26.04" # x64
+                # Only test the oldest and newest CPython plus PyPy on Windows
+                # and macOS to limit demand on the constrained runner pools.
+                include:
+                    - { py: "3.10", os: "windows-2025" } # x64
+                    - { py: "3.14", os: "windows-2025" } # x64
+                    - { py: "pypy-3.11", os: "windows-2025" } # x64
+                    - { py: "3.10", os: "macos-26" } # arm64
+                    - { py: "3.14", os: "macos-26" } # arm64
+                    - { py: "pypy-3.11", os: "macos-26" } # arm64
 
         name: "Python: ${{ matrix.py }} on ${{ matrix.os }}"
         runs-on: ${{ matrix.os }}
