@@ -33,6 +33,7 @@ env:
 jobs:
     test:
         strategy:
+            fail-fast: false
             # See https://github.com/actions/runner-images
             matrix:
                 py:
@@ -43,10 +44,16 @@ jobs:
                     - "3.15"
                     - "pypy-3.12"
                 os:
-                    - "ubuntu-24.04" # x64
-                    - "windows-2025" # x64
-                    - "macos-15" # arm64
-                    - "macos-15-intel" # x64
+                    - "ubuntu-26.04" # x64
+                # Only test the oldest and newest CPython plus PyPy on Windows
+                # and macOS to limit demand on the constrained runner pools.
+                include:
+                    - { py: "3.11", os: "windows-2025" } # x64
+                    - { py: "3.15", os: "windows-2025" } # x64
+                    - { py: "pypy-3.12", os: "windows-2025" } # x64
+                    - { py: "3.11", os: "macos-26" } # arm64
+                    - { py: "3.15", os: "macos-26" } # arm64
+                    - { py: "pypy-3.12", os: "macos-26" } # arm64
 
         name: "Python: ${{ matrix.py }} on ${{ matrix.os }}"
         runs-on: ${{ matrix.os }}
@@ -55,7 +62,7 @@ jobs:
               with:
                   persist-credentials: false
             - name: Setup uv
-              uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+              uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
               with:
                   version: latest-known
                   require-checksums: true
